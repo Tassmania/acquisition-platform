@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Assessment Detail — acquisition-platform Reviewer</title>
+  <style>
+    /*
+      Governs: DESIGN.md Components (all Detail components), Colors (UNKNOWN ≠ FALSE,
+      dual scores in ink, CRM warning not danger).
+      EXPERIENCE.md Assessment Detail; Review Semantics; Component Patterns;
+      State: High OS + low AC, CRM_SYNC_FAILED, No named contact optional;
+      Flows 2 and 4. Second section = ConfirmDialog Re-run.
+      Spine wins on conflict.
+    */
+    :root {
+      --surface-base: #F4F5F7;
+      --surface-raised: #FFFFFF;
+      --surface-sunken: #ECEEF1;
+      --ink-primary: #1B1F24;
+      --ink-secondary: #5C6570;
+      --border: #D8DDE3;
+      --action: #1F4B8F;
+      --action-fg: #FFFFFF;
+      --action-muted: #E8EEF7;
+      --danger: #B42318;
+      --warning-foreground: #7A2E05;
+      --warning-muted: #FFF4E5;
+      --success: #027A48;
+      --success-muted: #E6F4EE;
+      --unknown: #5C6570;
+      --unknown-muted: #F3F4F6;
+      --false: #7A271A;
+      --false-muted: #FEE4E2;
+      --likely: #175CD3;
+      --likely-muted: #E0EFFF;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #2A2E33; font-family: var(--font); color: var(--ink-primary); }
+    .browser { width: 1280px; margin: 24px auto; background: var(--surface-base); border: 1px solid #1B1F24; }
+    .chrome { height: 36px; background: #3A3F45; color: #D8DDE3; font-size: 12px; display: flex; align-items: center; padding: 0 12px; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 9999px; background: #8B939C; }
+    .url { flex: 1; background: #2A2E33; padding: 4px 10px; border-radius: 4px; }
+    header.app { height: 48px; background: var(--surface-raised); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; }
+    header.app .meta { color: var(--ink-secondary); font-size: 12px; }
+    .back { color: var(--action); font-size: 12px; }
+    main { padding: 24px 24px 88px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+    .dom { font-size: 12px; color: var(--ink-secondary); margin: 4px 0 12px; }
+    .panel { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+    .alert { background: var(--warning-muted); color: var(--warning-foreground); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
+    .alert strong { display: block; font-size: 12px; letter-spacing: 0.02em; margin-bottom: 4px; }
+    .scores { display: flex; gap: 16px; }
+    .score { flex: 1; }
+    .score label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-secondary); }
+    .score b { font-family: var(--mono); font-size: 20px; font-weight: 500; }
+    .track { height: 4px; background: var(--surface-sunken); border-radius: 4px; margin-top: 8px; }
+    .track i { display: block; height: 100%; background: #C5CAD1; border-radius: 4px; }
+    .explain { font-size: 14px; margin-top: 12px; }
+    .explain code { font-family: var(--mono); font-size: 13px; }
+    dl { margin: 0; display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; font-size: 14px; }
+    dt { color: var(--ink-secondary); font-size: 12px; font-weight: 600; }
+    .sig { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .chip { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; }
+    .TRUE { background: var(--success-muted); color: var(--success); }
+    .FALSE { background: var(--false-muted); color: var(--false); }
+    .UNKNOWN { background: var(--unknown-muted); color: var(--unknown); }
+    .LIKELY { background: var(--likely-muted); color: var(--likely); }
+    .UNLIKELY { background: var(--warning-muted); color: var(--warning-foreground); }
+    .chain { font-size: 12px; color: var(--ink-secondary); padding: 8px 0 0 12px; line-height: 1.5; }
+    .chain a { color: var(--action); }
+    .stale { background: var(--warning-muted); padding: 0 4px; border-radius: 4px; }
+    .badge { font-size: 12px; font-weight: 600; border-radius: 9999px; padding: 3px 8px; display: inline-block; margin-right: 6px; }
+    .ready { background: var(--success-muted); color: var(--success); }
+    .crm-fail { background: var(--warning-muted); color: var(--warning-foreground); }
+    textarea { width: 100%; min-height: 140px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; font: 14px/1.45 var(--font); resize: none; }
+    .draft-h { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+    .notsent { color: var(--ink-secondary); }
+    .contact { font-size: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .contact .m { font-size: 12px; color: var(--ink-secondary); }
+    details.trace { background: var(--surface-sunken); border-radius: 6px; padding: 8px 12px; font-size: 12px; color: var(--ink-secondary); }
+    details.trace code { font-family: var(--mono); font-size: 13px; color: var(--ink-primary); }
+    .bar {
+      position: sticky; bottom: 0; grid-column: 1 / -1;
+      background: var(--surface-raised); border-top: 1px solid var(--border);
+      padding: 12px 0 0; display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    button { font: 600 13px var(--font); border-radius: 6px; padding: 8px 12px; cursor: default; }
+    .pri { background: var(--action); color: var(--action-fg); border: 0; }
+    .out { background: var(--surface-raised); border: 1px solid var(--border); color: var(--ink-primary); }
+    .dang { background: var(--surface-raised); border: 1px solid var(--border); color: var(--danger); }
+    .caption { color: #D8DDE3; text-align: center; font-size: 12px; margin: 8px 0 24px; }
+    .scrim { position: relative; background: rgba(27,31,36,0.4); padding: 48px 24px; }
+    .dlg { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; max-width: 440px; margin: 0 auto; padding: 24px; }
+    .dlg h2 { font-size: 20px; margin: 0 0 8px; }
+    .dlg p { font-size: 14px; margin: 0 0 16px; color: var(--ink-primary); }
+  </style>
+</head>
+<body>
+  <div class="browser">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/review/assessments/0198f2c1</span></div>
+    <header class="app">
+      <span class="back">← Review queue</span>
+      <strong>Reviewer</strong>
+      <span class="meta">Campaign auda-chile-21719 · operator local</span>
+    </header>
+    <main>
+      <div>
+        <h1>Comercial Andina SpA</h1>
+        <div class="dom">comercialandina.cl · CompanyIdentifier domain</div>
+        <div class="alert">
+          <strong>Needs more research</strong>
+          Opportunity Score 88 with Assessment Confidence 61 is not automatic pursuit. Thin evidence is a confidence problem, not a low opportunity.
+        </div>
+        <div class="alert">
+          <strong>CRM sync failed. Assessment is still reviewable.</strong>
+          Retry CRM sync does not re-run research.
+        </div>
+        <div class="panel">
+          <span class="badge ready">READY_FOR_REVIEW</span>
+          <span class="badge crm-fail">CRM_SYNC_FAILED</span>
+        </div>
+        <div class="panel">
+          <div class="scores">
+            <div class="score"><label>Opportunity Score</label><b>88</b><div class="track"><i style="width:88%"></i></div></div>
+            <div class="score"><label>Assessment Confidence</label><b>61</b><div class="track"><i style="width:61%"></i></div></div>
+          </div>
+          <div class="explain">Contributing Signals: operates_ecommerce TRUE; chile_nexus LIKELY; named_privacy_contact UNKNOWN. Scoring Profile <code>auda-chile-21719.sp.v3</code></div>
+        </div>
+        <div class="panel">
+          <dl>
+            <dt>Business model</dt><dd>B2C retailer with own checkout</dd>
+            <dt>Geography</dt><dd>Chile — Santiago HQ</dd>
+            <dt>Technologies</dt><dd>Self-hosted storefront; payment processor named on checkout</dd>
+            <dt>Data intensity</dt><dd>Customer accounts and order history</dd>
+          </dl>
+        </div>
+        <div class="panel">
+          <div class="sig"><span>operates_ecommerce</span><span class="chip TRUE">TRUE</span></div>
+          <div class="chain">Observation: checkout present on comercialandina.cl/carro · Evidence fingerprint 9f2a · <a href="#">Source</a> · observed_at 2026-08-10</div>
+          <div class="sig"><span>chile_nexus</span><span class="chip LIKELY">LIKELY</span></div>
+          <div class="sig"><span>named_privacy_contact</span><span class="chip UNKNOWN">UNKNOWN</span></div>
+          <div class="chain">UNKNOWN — no evidence, not false.</div>
+          <div class="sig"><span>publishes_privacy_policy</span><span class="chip UNLIKELY">UNLIKELY</span></div>
+          <div class="chain">Observation: footer legal link timed out · <span class="stale">observed_at 2026-06-01 · past stale_after</span></div>
+          <div class="sig"><span>uses_restricted_processor</span><span class="chip FALSE">FALSE</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="contact">
+            <div>Persona: Data protection / legal</div>
+            <div class="m">No named person · source: site nav · verification_state: unverified</div>
+          </div>
+          <div class="contact">
+            <div>María Soto — Gerente de Operaciones</div>
+            <div class="m">source: press page · verification_state: unverified</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="draft-h"><span>Outreach Draft</span><span class="notsent">Not sent</span></div>
+          <textarea>Hola, vimos que Comercial Andina opera un e-commerce propio en Chile y trata datos de clientes en el checkout.
+
+Nos gustaría conversar sobre preparación operativa ante la Ley 21.719 — no es una acusación legal, sino una conversación de diagnóstico.
+
+¿Es la persona correcta para una reunión breve?</textarea>
+        </div>
+        <details class="trace">
+          <summary>Execution Trace</summary>
+          <p>agent research-v2 · model/provider claude-sonnet · prompt <code>auda-research.v4</code><br>
+          correlation ID <code>corr-0198f2c1</code> · status completed · est. cost USD 0.41<br>
+          Campaign <code>auda-chile-21719</code> v7 · Scoring Profile <code>auda-chile-21719.sp.v3</code><br>
+          confidence_formula_version <code>assessment_confidence_v1</code> · Qualification: held (confidence display-only)</p>
+        </details>
+        <div class="bar">
+          <button class="pri">Approve</button>
+          <button class="dang">Reject</button>
+          <button class="dang">Mark company irrelevant</button>
+          <button class="out">Re-run Assessment</button>
+          <button class="out">Retry CRM sync</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <p class="caption">Assessment Detail · DualScorePair 88 / 61 · UNKNOWN ≠ FALSE · no Send · Retry CRM sync visible</p>
+
+  <div class="browser">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/review/assessments/0198f2c1</span></div>
+    <div class="scrim">
+      <div class="dlg" role="dialog" aria-labelledby="dlg-title">
+        <h2 id="dlg-title">Re-run Assessment?</h2>
+        <p>Starts a new Assessment execution. Current scores stay visible until READY_FOR_REVIEW or PARTIAL returns. This does not send email and does not retry CRM sync.</p>
+        <button class="pri">Re-run Assessment</button>
+        <button class="out">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <p class="caption">ConfirmDialog · Re-run Assessment · one level deep</p>
+</body>
+</html>

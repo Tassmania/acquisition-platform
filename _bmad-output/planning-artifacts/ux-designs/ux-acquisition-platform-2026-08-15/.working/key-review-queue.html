@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Review queue — acquisition-platform Reviewer</title>
+  <style>
+    /*
+      Governs: DESIGN.md Brand & Style, Colors, Typography, Layout, Components
+      (AppShell, QueueRow, DualScorePair, StatusPair)
+      EXPERIENCE.md IA Review Queue; State Patterns: Queue populated, High OS + low AC;
+      Voice: PARTIAL / UNKNOWN / CRM orthogonal; Flow 1 step 2, Flow 3 step 1.
+      Spine wins on conflict.
+    */
+    :root {
+      --surface-base: #F4F5F7;
+      --surface-raised: #FFFFFF;
+      --surface-sunken: #ECEEF1;
+      --ink-primary: #1B1F24;
+      --ink-secondary: #5C6570;
+      --border: #D8DDE3;
+      --action: #1F4B8F;
+      --action-muted: #E8EEF7;
+      --warning: #B54708;
+      --warning-foreground: #7A2E05;
+      --warning-muted: #FFF4E5;
+      --success: #027A48;
+      --success-muted: #E6F4EE;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #2A2E33;
+      font-family: var(--font);
+      color: var(--ink-primary);
+    }
+    .browser {
+      width: 1280px;
+      margin: 24px auto;
+      background: var(--surface-base);
+      border: 1px solid #1B1F24;
+    }
+    .chrome {
+      height: 36px;
+      background: #3A3F45;
+      color: #D8DDE3;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 9999px; background: #8B939C; }
+    .url { flex: 1; background: #2A2E33; padding: 4px 10px; border-radius: 4px; }
+    header.app {
+      height: 48px;
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      font-size: 14px;
+    }
+    header.app strong { font-weight: 600; }
+    header.app .meta { color: var(--ink-secondary); font-size: 12px; }
+    main { padding: 24px; max-width: 1280px; }
+    h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 16px; }
+    .filters { display: flex; gap: 8px; margin-bottom: 16px; }
+    .filters span {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+      padding: 6px 10px; border-radius: 9999px; border: 1px solid var(--border);
+      background: var(--surface-raised); color: var(--ink-secondary);
+    }
+    .filters .on { background: var(--action-muted); color: var(--action); border-color: var(--action); }
+    .row {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 8px;
+      display: grid;
+      grid-template-columns: 1fr 160px 220px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .co { font-size: 14px; font-weight: 600; }
+    .dom { font-size: 12px; color: var(--ink-secondary); margin-top: 2px; }
+    .scores { display: flex; gap: 16px; }
+    .score label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-secondary); letter-spacing: 0.02em; }
+    .score b { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--ink-primary); }
+    .track { height: 4px; background: var(--surface-sunken); border-radius: 4px; margin-top: 6px; }
+    .track i { display: block; height: 100%; background: #C5CAD1; border-radius: 4px; }
+    .badges { display: flex; flex-direction: column; gap: 4px; }
+    .badge {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+      border-radius: 9999px; padding: 3px 8px; width: fit-content;
+    }
+    .ready { background: var(--success-muted); color: var(--success); }
+    .partial { background: var(--warning-muted); color: var(--warning-foreground); }
+    .crm-ok { background: var(--success-muted); color: var(--success); }
+    .crm-fail { background: var(--warning-muted); color: var(--warning-foreground); }
+    .crm-pend { background: var(--surface-sunken); color: var(--ink-secondary); }
+    .excerpt { font-size: 12px; color: var(--ink-secondary); line-height: 1.4; }
+    .caption { color: #D8DDE3; text-align: center; font-size: 12px; margin: 8px 0 32px; }
+  </style>
+</head>
+<body>
+  <div class="browser">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/review</span></div>
+    <header class="app">
+      <strong>Reviewer</strong>
+      <span class="meta">Campaign auda-chile-21719 · operator local</span>
+    </header>
+    <main>
+      <h1>Review queue</h1>
+      <div class="filters">
+        <span class="on">Reviewable</span>
+        <span>Decided</span>
+      </div>
+
+      <div class="row">
+        <div>
+          <div class="co">Comercial Andina SpA</div>
+          <div class="dom">comercialandina.cl</div>
+        </div>
+        <div class="scores">
+          <div class="score"><label>Opportunity Score</label><b>88</b><div class="track"><i style="width:88%"></i></div></div>
+          <div class="score"><label>Assessment Confidence</label><b>61</b><div class="track"><i style="width:61%"></i></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge ready">READY_FOR_REVIEW</span>
+          <span class="badge crm-fail">CRM_SYNC_FAILED</span>
+        </div>
+        <div class="excerpt">Hola, vimos que Andina opera e-commerce propio en Chile…</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <div class="co">Servicios Austral Ltda.</div>
+          <div class="dom">serviciosaustral.cl</div>
+        </div>
+        <div class="scores">
+          <div class="score"><label>Opportunity Score</label><b>71</b><div class="track"><i style="width:71%"></i></div></div>
+          <div class="score"><label>Assessment Confidence</label><b>44</b><div class="track"><i style="width:44%"></i></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge partial">PARTIAL</span>
+          <span class="badge crm-pend">CRM_SYNC_PENDING</span>
+        </div>
+        <div class="excerpt">Gaps: website unreachable; privacy Signal UNKNOWN; no named Contact Candidate.</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <div class="co">Logística Puerto Sur S.A.</div>
+          <div class="dom">puertosur.cl</div>
+        </div>
+        <div class="scores">
+          <div class="score"><label>Opportunity Score</label><b>82</b><div class="track"><i style="width:82%"></i></div></div>
+          <div class="score"><label>Assessment Confidence</label><b>84</b><div class="track"><i style="width:84%"></i></div></div>
+        </div>
+        <div class="badges">
+          <span class="badge ready">READY_FOR_REVIEW</span>
+          <span class="badge crm-ok">CRM_SYNC_SUCCEEDED</span>
+        </div>
+        <div class="excerpt">Estimados, el perfil de Puerto Sur sugiere un comprador de cumplimiento…</div>
+      </div>
+    </main>
+  </div>
+  <p class="caption">Review Queue · Reviewable = READY_FOR_REVIEW + PARTIAL · DualScorePair in ink · CRM orthogonal</p>
+</body>
+</html>

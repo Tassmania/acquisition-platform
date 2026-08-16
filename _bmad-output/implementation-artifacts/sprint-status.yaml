@@ -1,0 +1,57 @@
+# generated: 08-15-2026 20:05
+# project: acquisition-platform
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: "{implementation_artifacts}"
+#
+# Written by hand: sprint_plan.py failed (no ruamel.yaml). Keys match the
+# skill slugger on epics.md headings. Refresh later with the script if desired.
+
+generated: 08-15-2026 20:05
+last_updated: 08-15-2026 22:20
+project: acquisition-platform
+project_key: NOKEY
+tracking_system: file-system
+story_location: "_bmad-output/implementation-artifacts"
+
+development_status:
+  epic-1: in-progress
+  1-1-start-the-isolated-local-platform: done
+  1-2-seed-the-monorepo-and-ci-baseline: done
+  1-3-version-a-campaign-in-yaml: backlog
+  1-4-enforce-manual-policy-kill-switch-and-secrets: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-start-an-assessment-from-a-domain: backlog
+  2-2-drive-lifecycle-events-and-traces: backlog
+  2-3-research-with-evidence-and-freshness: backlog
+  2-4-extract-typed-signals: backlog
+  2-5-research-contacts-before-scoring: backlog
+  2-6-compute-dual-scores-and-qualification: backlog
+  2-7-draft-outreach-without-sending: backlog
+  2-8-retry-partial-and-failed: backlog
+  2-9-sync-crm-independently-and-retry: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-open-reviewer-with-tokens-and-shell: backlog
+  3-2-work-the-review-queue: backlog
+  3-3-inspect-assessment-detail: backlog
+  3-4-show-assessmentalert-by-binding-rules: backlog
+  3-5-edit-draft-and-approve-without-sending: backlog
+  3-6-reject-mark-irrelevant-and-re-run: backlog
+  3-7-invalidate-approval-after-a-material-edit: backlog
+  3-8-retry-crm-sync-from-detail: backlog
+  3-9-keyboard-accessibility-and-responsive-polish: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-clear-the-v0-1a-gate-and-allowlist-sources: backlog
+  4-2-run-a-discoveryjob-onto-the-existing-assess-path: backlog
+  4-3-implement-the-first-authorized-chilean-connector: backlog
+  4-4-implement-the-remaining-1-2-authorized-connectors: backlog
+  4-5-fail-discovery-safely-do-not-crawl-continuously: backlog
+  epic-4-retrospective: optional
+
+action_items: []
