@@ -8,7 +8,7 @@
 # skill slugger on epics.md headings. Refresh later with the script if desired.
 
 generated: 08-15-2026 20:05
-last_updated: 08-15-2026 22:45
+last_updated: 08-15-2026 23:10
 project: acquisition-platform
 project_key: NOKEY
 tracking_system: file-system
@@ -19,7 +19,7 @@ development_status:
   1-1-start-the-isolated-local-platform: done
   1-2-seed-the-monorepo-and-ci-baseline: done
   1-3-version-a-campaign-in-yaml: done
-  1-4-enforce-manual-policy-kill-switch-and-secrets: backlog
+  1-4-enforce-manual-policy-kill-switch-and-secrets: review
   epic-1-retrospective: optional
 
   epic-2: backlog
