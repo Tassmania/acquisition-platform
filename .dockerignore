@@ -1,0 +1,10 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+_bmad-output
+*.egg-info
+.mypy_cache
+.ruff_cache
+.DS_Store
+tests/

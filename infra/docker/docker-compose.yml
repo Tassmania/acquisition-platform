@@ -11,6 +11,7 @@ services:
       - "5434:5432"
     volumes:
       - acquisition_pgdata:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-acquisition}", "-d", "${POSTGRES_DB:-acquisition}"]
       interval: 5s
@@ -20,9 +21,11 @@ services:
 
   control-api:
     build:
-      context: ../../apps/control-api
+      context: ../..
+      dockerfile: apps/control-api/Dockerfile
     environment:
       CRM_BASE_URL: ${CRM_BASE_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-acquisition}:${POSTGRES_PASSWORD:-acquisition}@postgres:5432/${POSTGRES_DB:-acquisition}
     ports:
       - "8080:8080"
     depends_on:
