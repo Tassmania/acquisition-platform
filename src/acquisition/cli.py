@@ -1,20 +1,38 @@
-"""Help-only operator CLI. Later stories share ApplicationService with control-api."""
+"""Operator CLI. `assess` shares AssessmentApplicationService with control-api."""
 
 from __future__ import annotations
 
 import argparse
+import sys
+
+from acquisition.campaign import CampaignLoadError
+from services.assessment import DomainValidationError, build_assessment_service
 
 
 def build_parser() -> argparse.ArgumentParser:
-    return argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         prog="acquisition",
         description="Acquisition platform operator CLI",
     )
+    subparsers = parser.add_subparsers(dest="command")
+    assess = subparsers.add_parser("assess", help="Start an Assessment from a domain")
+    assess.add_argument("--domain", required=True, help="Company domain")
+    assess.add_argument("--campaign", required=True, help="Campaign id")
+    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.command != "assess":
+        return 0
+    try:
+        result = build_assessment_service().assess_company(args.domain, args.campaign)
+    except (CampaignLoadError, DomainValidationError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"assessment_id={result.assessment_id}")
+    print(f"lifecycle_state={result.lifecycle_state}")
     return 0
 
 

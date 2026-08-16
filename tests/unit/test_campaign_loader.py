@@ -266,9 +266,5 @@ def test_loaded_campaign_exposes_id_and_version_for_attribution() -> None:
     assert campaign.version == 1
 
 
-def test_no_assessment_schema_or_admin_ui() -> None:
+def test_no_campaign_admin_ui() -> None:
     assert not (REPO_ROOT / "apps" / "campaign-admin").exists()
-    domain = REPO_ROOT / "packages" / "domain"
-    assert list(domain.glob("*assessment*")) == []
-    assert list(domain.glob("*Assessment*")) == []
-    assert list(domain.glob("*company*")) == []
