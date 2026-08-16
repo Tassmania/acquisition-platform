@@ -15,6 +15,7 @@ from services.assessment.identity import (
     normalize_domain,
 )
 from services.assessment.repository import AssessmentRepository
+from services.assessment.workflow import WorkflowEngine
 from services.policy.engine import DEFAULT_TENANT_ID
 
 
@@ -34,10 +35,14 @@ class AssessmentApplicationService:
         self,
         repository: AssessmentRepository,
         *,
+        workflow_engine: WorkflowEngine | None = None,
         campaign_loader: Callable[[str], Campaign] = load_campaign,
         tenant_id: str = DEFAULT_TENANT_ID,
     ) -> None:
         self.repository = repository
+        self.workflow_engine = (
+            workflow_engine if workflow_engine is not None else infer_workflow_engine(repository)
+        )
         self._load_campaign = campaign_loader
         self.tenant_id = DEFAULT_TENANT_ID
         _ = tenant_id
@@ -69,6 +74,14 @@ class AssessmentApplicationService:
             company=company,
         )
 
+    def request_next_step(self, assessment_id: str) -> Assessment:
+        """Ask WorkflowEngine for the unique happy-path successor."""
+        return self.workflow_engine.request_next_step(assessment_id).assessment
+
+    def request_exception(self, assessment_id: str, to_state: str) -> Assessment:
+        """Explicit exception request (PARTIAL | FAILED | CANCELLED). Not 'next'."""
+        return self.workflow_engine.request_exception(assessment_id, to_state).assessment
+
     def _resolve_company(
         self,
         normalized_domain: str,
@@ -97,3 +110,15 @@ class AssessmentApplicationService:
                 *known,
             ),
         )
+
+
+def infer_workflow_engine(repository: AssessmentRepository) -> WorkflowEngine:
+    from services.assessment.memory import InMemoryAssessmentRepository, InMemoryWorkflowEngine
+    from services.assessment.postgres import PostgresAssessmentRepository
+    from services.assessment.workflow_postgres import PostgresWorkflowEngine
+
+    if isinstance(repository, InMemoryAssessmentRepository):
+        return InMemoryWorkflowEngine(repository)
+    if isinstance(repository, PostgresAssessmentRepository):
+        return PostgresWorkflowEngine(repository)
+    raise TypeError(f"cannot infer WorkflowEngine for {type(repository)!r}")

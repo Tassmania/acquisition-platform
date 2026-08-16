@@ -135,13 +135,13 @@ def test_cli_happy_creates_company_and_created_assessment(
     assert main(["assess", "--domain", "example.cl", "--campaign", CAMPAIGN_ID]) == 0
     output = capsys.readouterr().out
     assert "assessment_id=" in output
-    assert "lifecycle_state=CREATED" in output
+    assert "lifecycle_state=RESEARCHING" in output
     assert len(repo.companies) == 1
     company = next(iter(repo.companies.values()))
     assessment = next(iter(repo.assessments.values()))
     assert company.primary_domain == "example.cl"
     assert company.tenant_id == DEFAULT_TENANT_ID == "v0.1-local"
-    assert assessment.lifecycle_state == LifecycleState.CREATED
+    assert assessment.lifecycle_state == LifecycleState.RESEARCHING
     assert assessment.campaign_id == CAMPAIGN_ID
     assert assessment.campaign_version == 1
     assert assessment.tenant_id == DEFAULT_TENANT_ID
@@ -165,7 +165,8 @@ def test_api_same_path_as_cli() -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["company_id"] == cli_result.company_id
-    assert body["lifecycle_state"] == "CREATED"
+    assert cli_result.lifecycle_state == "CREATED"
+    assert body["lifecycle_state"] == "RESEARCHING"
     assert body["assessment_id"] != cli_result.assessment_id
     assert len(repo.assessments) == 2
     assert {row.company_id for row in repo.assessments.values()} == {cli_result.company_id}
@@ -364,12 +365,12 @@ def test_api_registration_id_matches_seeded_company() -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["company_id"] == existing.id
-    assert body["lifecycle_state"] == "CREATED"
+    assert body["lifecycle_state"] == "RESEARCHING"
     assert body["assessment_id"]
     stored = repo.get_assessment(body["assessment_id"])
     assert stored is not None
     assert stored.company_id == existing.id
-    assert stored.lifecycle_state == "CREATED"
+    assert stored.lifecycle_state == "RESEARCHING"
 
 
 def test_cli_empty_domain_returns_error(
@@ -437,7 +438,7 @@ def test_create_app_without_injected_service_uses_factory(
         )
     assert calls["count"] == 1
     assert response.status_code == 201
-    assert response.json()["lifecycle_state"] == "CREATED"
+    assert response.json()["lifecycle_state"] == "RESEARCHING"
     assert len(repo.assessments) == 1
 
 
@@ -451,16 +452,24 @@ def test_create_does_not_run_pipeline() -> None:
     assert assessment.qualification is None
     assert assessment.confidence_formula_version is None
     service_src = (REPO_ROOT / "services" / "assessment" / "service.py").read_text(encoding="utf-8")
+    tree = ast.parse(service_src)
+    assess_fn = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "assess_company"
+    )
+    called = {child.attr for child in ast.walk(assess_fn) if isinstance(child, ast.Attribute)}
+    called.update(child.id for child in ast.walk(assess_fn) if isinstance(child, ast.Name))
+    assert "request_next_step" not in called
     for token in (
-        "WorkflowEngine",
         "CrmSyncWorker",
         "crm.sync.requested",
         "research_company",
         "score_assessment",
         "draft_outreach",
+        "ApprovalService",
     ):
         assert token not in service_src
-    tree = ast.parse(service_src)
     names = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
-    assert "WorkflowEngine" not in names
     assert "CrmSyncWorker" not in names
+    assert "ApprovalService" not in names

@@ -6,6 +6,7 @@ from packages.domain import CompanyIdentifier
 from services.assessment import (
     AssessmentApplicationService,
     DomainValidationError,
+    TransitionError,
     build_assessment_service,
 )
 
@@ -42,18 +43,22 @@ def create_app(service: AssessmentApplicationService | None = None) -> FastAPI:
             else None
         )
         try:
-            result = _service().assess_company(
+            service = _service()
+            result = service.assess_company(
                 payload.domain,
                 payload.campaign,
                 identifiers=identifiers,
             )
+            advanced = service.request_next_step(result.assessment_id)
         except DomainValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except CampaignLoadError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except TransitionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {
             "assessment_id": result.assessment_id,
-            "lifecycle_state": result.lifecycle_state,
+            "lifecycle_state": advanced.lifecycle_state,
             "company_id": result.company_id,
         }
 

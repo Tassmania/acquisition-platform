@@ -46,9 +46,11 @@ services:
 
   worker:
     build:
-      context: ../../apps/worker
+      context: ../..
+      dockerfile: apps/worker/Dockerfile
     environment:
       CRM_BASE_URL: ${CRM_BASE_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-acquisition}:${POSTGRES_PASSWORD:-acquisition}@postgres:5432/${POSTGRES_DB:-acquisition}
     ports:
       - "8081:8081"
     depends_on:

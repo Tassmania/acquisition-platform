@@ -8,7 +8,7 @@
 # skill slugger on epics.md headings. Refresh later with the script if desired.
 
 generated: 08-15-2026 20:05
-last_updated: 08-15-2026 23:53
+last_updated: 08-16-2026 00:20
 project: acquisition-platform
 project_key: NOKEY
 tracking_system: file-system
@@ -24,7 +24,7 @@ development_status:
 
   epic-2: in-progress
   2-1-start-an-assessment-from-a-domain: done
-  2-2-drive-lifecycle-events-and-traces: backlog
+  2-2-drive-lifecycle-events-and-traces: review
   2-3-research-with-evidence-and-freshness: backlog
   2-4-extract-typed-signals: backlog
   2-5-research-contacts-before-scoring: backlog

@@ -52,7 +52,7 @@ def test_assess_prints_id_and_state(
     assert main(["assess", "--domain", "example.cl", "--campaign", "auda-chile-21719"]) == 0
     output = capsys.readouterr().out
     assert "assessment_id=" in output
-    assert "lifecycle_state=CREATED" in output
+    assert "lifecycle_state=RESEARCHING" in output
 
 
 def _acquisition_binary() -> str | None:

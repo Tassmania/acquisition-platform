@@ -6,7 +6,7 @@ import argparse
 import sys
 
 from acquisition.campaign import CampaignLoadError
-from services.assessment import DomainValidationError, build_assessment_service
+from services.assessment import DomainValidationError, TransitionError, build_assessment_service
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,12 +27,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command != "assess":
         return 0
     try:
-        result = build_assessment_service().assess_company(args.domain, args.campaign)
-    except (CampaignLoadError, DomainValidationError) as exc:
+        service = build_assessment_service()
+        result = service.assess_company(args.domain, args.campaign)
+        advanced = service.request_next_step(result.assessment_id)
+    except (CampaignLoadError, DomainValidationError, TransitionError) as exc:
         print(exc, file=sys.stderr)
         return 2
     print(f"assessment_id={result.assessment_id}")
-    print(f"lifecycle_state={result.lifecycle_state}")
+    print(f"lifecycle_state={advanced.lifecycle_state}")
     return 0
 
 

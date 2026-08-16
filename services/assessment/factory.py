@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from services.assessment.memory import InMemoryAssessmentRepository
+from services.assessment.outbox import OutboxClaimer, build_outbox_claimer
 from services.assessment.postgres import PostgresAssessmentRepository
 from services.assessment.repository import AssessmentRepository
 from services.assessment.service import AssessmentApplicationService
@@ -37,6 +38,10 @@ def build_assessment_service(
     return AssessmentApplicationService(
         repository if repository is not None else build_repository(secrets)
     )
+
+
+def build_claimer(secrets: SecretProvider | None = None) -> OutboxClaimer:
+    return build_outbox_claimer(build_repository(secrets))
 
 
 def _compose_database_url(secrets: SecretProvider) -> str | None:
