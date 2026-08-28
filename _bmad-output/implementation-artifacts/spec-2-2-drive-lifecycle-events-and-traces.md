@@ -107,7 +107,7 @@ context:
 
 ## Design Notes
 
-`request_next_step` asks for the unique happy-path successor. Exceptions are an explicit request, not “next”. Outbox rows are the local jobs (AD-7). SKIP LOCKED only holds the row until commit — the claim txn must set claimed/published or the row is visible again. Worker image today copies only `main.py` — widen like `apps/control-api/Dockerfile` and set worker `DATABASE_URL` to the same Compose Postgres URL as control-api.
+`request_next_step` asks for the unique happy-path successor. Exceptions are an explicit request, not “next”. Outbox rows are the local jobs (AD-7). SKIP LOCKED only holds the row until commit — the claim txn must set claimed/published or the row is visible again. The Compose `_claim_loop` only claims AD-10 discovery types (`company.discovered`, `company.identity_resolved`); it must not ack `assessment.*` so Story 2.3 can claim `assessment.researching`. `claim_and_ack()` without a type filter stays the unfiltered primitive. Worker image today copies only `main.py` — widen like `apps/control-api/Dockerfile` and set worker `DATABASE_URL` to the same Compose Postgres URL as control-api.
 
 ## Verification
 
@@ -160,8 +160,11 @@ context:
 - SKIP LOCKED select + claimed/published ack in one txn.
   [`outbox.py:13`](../../services/assessment/outbox.py#L13)
 
+- Compose loop claims only discovery types; never acks `assessment.*`.
+  [`main.py:48`](../../apps/worker/main.py#L48)
+
 - Claim does not advance lifecycle; DiscoveryWorker is a no-op.
-  [`main.py:27`](../../apps/worker/main.py#L27)
+  [`main.py:35`](../../apps/worker/main.py#L35)
 
 **Schema and Compose**
 

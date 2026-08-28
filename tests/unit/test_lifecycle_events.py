@@ -171,11 +171,17 @@ class LifecycleConnection:
             row = self.companies.get(values[0])
             return _QueryResult(row=(row[0],) if row else None)
         if "from domain_events" in text and "for update skip locked" in text:
+            allowed = None
+            if "event_type = any" in text and values:
+                allowed = set(values[0])
             for event_id, stored in self.events.items():
-                if stored["published_at"] is None and event_id not in self.locked:
-                    self.locked.add(event_id)
-                    self._undo(lambda eid=event_id: self.locked.discard(eid))
-                    return _QueryResult(row=stored["row"])
+                if stored["published_at"] is not None or event_id in self.locked:
+                    continue
+                if allowed is not None and stored["row"][1] not in allowed:
+                    continue
+                self.locked.add(event_id)
+                self._undo(lambda eid=event_id: self.locked.discard(eid))
+                return _QueryResult(row=stored["row"])
             return _QueryResult(row=None)
         if "from execution_traces" in text:
             return _QueryResult(rows=self.traces)
@@ -473,6 +479,7 @@ def test_skip_locked_sql_in_postgres_claimer() -> None:
     source = (REPO_ROOT / "services" / "assessment" / "outbox.py").read_text(encoding="utf-8")
     assert "FOR UPDATE SKIP LOCKED" in source
     assert "published_at IS NULL" in source
+    assert "event_type = ANY(%s)" in source
 
 
 def test_no_lifecycle_update_outside_workflow_engine() -> None:
@@ -652,18 +659,41 @@ def test_claim_ack_failure_leaves_row_unpublished() -> None:
     assert conn.assessments[created.id][5] == LifecycleState.RESEARCHING
 
 
-def test_worker_claim_loop_iteration_does_not_advance_lifecycle() -> None:
+def test_worker_loop_does_not_publish_assessment_researching() -> None:
     worker = _load_worker()
     service, created = _created()
     service.request_next_step(created.id)
+    record = service.repository.outbox[0]
+    assert record.event.event_type == "assessment.researching"
+    assert record.published is False
     claimer = InMemoryOutboxClaimer(service.repository)
     event = worker._claim_once(claimer, worker.DiscoveryWorker())
-    assert event is not None
-    assert event.event_type == "assessment.researching"
-    assert service.repository.outbox[0].claimed is True
-    assert service.repository.outbox[0].published is True
+    assert event is None
+    assert record.claimed is False
+    assert record.published is False
     assert service.repository.get_assessment(created.id).lifecycle_state == LifecycleState.RESEARCHING
-    assert "request_next_step" not in (REPO_ROOT / "apps" / "worker" / "main.py").read_text(encoding="utf-8")
+    leftover = InMemoryOutboxClaimer(service.repository).claim_and_ack()
+    assert leftover is not None
+    assert leftover.event_type == "assessment.researching"
+    worker_src = (REPO_ROOT / "apps" / "worker" / "main.py").read_text(encoding="utf-8")
+    assert "DISCOVERY_EVENT_TYPES" in worker_src
+    assert "request_next_step" not in worker_src
+
+    conn = LifecycleConnection()
+    repo = PostgresAssessmentRepository(connection=conn, init_dir=INIT_DIR)
+    pg_service = AssessmentApplicationService(repo)
+    pg_created = pg_service.assess_company("example.cl", CAMPAIGN_ID).assessment
+    pg_service.request_next_step(pg_created.id)
+    stored = next(iter(conn.events.values()))
+    assert stored["row"][1] == "assessment.researching"
+    assert stored["published_at"] is None
+    filtered = PostgresOutboxClaimer(repo).claim_and_ack(event_types=worker.DISCOVERY_EVENT_TYPES)
+    assert filtered is None
+    assert stored["published_at"] is None
+    assert stored["claimed_at"] is None
+    later = PostgresOutboxClaimer(repo).claim_and_ack()
+    assert later is not None
+    assert later.event_type == "assessment.researching"
 
 
 def test_rowcount_none_and_negative_are_zero() -> None:

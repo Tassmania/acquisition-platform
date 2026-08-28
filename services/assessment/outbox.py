@@ -25,8 +25,19 @@ ACK_CLAIMED_PUBLISHED_SQL = (
 )
 
 
+CLAIM_SKIP_LOCKED_TYPES_SQL = (
+    "SELECT event_id, event_type, schema_version, occurred_at, tenant_id, campaign_id, "
+    "entity_id, correlation_id, causation_id, producer, idempotency_key, payload "
+    "FROM domain_events "
+    "WHERE published_at IS NULL AND event_type = ANY(%s) "
+    "ORDER BY occurred_at ASC "
+    "FOR UPDATE SKIP LOCKED "
+    "LIMIT 1"
+)
+
+
 class OutboxClaimer(Protocol):
-    def claim_and_ack(self) -> DomainEvent | None:
+    def claim_and_ack(self, event_types: frozenset[str] | None = None) -> DomainEvent | None:
         """Claim one unpublished row and mark claimed/published in the same transaction."""
 
 
@@ -34,13 +45,16 @@ class InMemoryOutboxClaimer:
     def __init__(self, repository: InMemoryAssessmentRepository) -> None:
         self.repository = repository
 
-    def claim_and_ack(self) -> DomainEvent | None:
+    def claim_and_ack(self, event_types: frozenset[str] | None = None) -> DomainEvent | None:
         with self.repository._outbox_lock:
             for record in self.repository.outbox:
-                if not record.published:
-                    record.claimed = True
-                    record.published = True
-                    return record.event
+                if record.published:
+                    continue
+                if event_types is not None and record.event.event_type not in event_types:
+                    continue
+                record.claimed = True
+                record.published = True
+                return record.event
         return None
 
 
@@ -48,16 +62,19 @@ class PostgresOutboxClaimer:
     def __init__(self, repository: PostgresAssessmentRepository) -> None:
         self.repository = repository
 
-    def claim_and_ack(self) -> DomainEvent | None:
+    def claim_and_ack(self, event_types: frozenset[str] | None = None) -> DomainEvent | None:
         self.repository.ensure_schema()
         conn = self.repository._connect()
         try:
-            return run_in_txn(conn, lambda: self._claim_locked(conn))
+            return run_in_txn(conn, lambda: self._claim_locked(conn, event_types))
         finally:
             self.repository._release(conn)
 
-    def _claim_locked(self, conn: Any) -> DomainEvent | None:
-        row = conn.execute(CLAIM_SKIP_LOCKED_SQL).fetchone()
+    def _claim_locked(self, conn: Any, event_types: frozenset[str] | None = None) -> DomainEvent | None:
+        if event_types is not None:
+            row = conn.execute(CLAIM_SKIP_LOCKED_TYPES_SQL, (list(event_types),)).fetchone()
+        else:
+            row = conn.execute(CLAIM_SKIP_LOCKED_SQL).fetchone()
         if row is None:
             return None
         conn.execute(ACK_CLAIMED_PUBLISHED_SQL, (row[0],))

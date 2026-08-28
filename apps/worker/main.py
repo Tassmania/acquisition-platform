@@ -24,6 +24,14 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+DISCOVERY_EVENT_TYPES = frozenset(
+    {
+        "company.discovered",
+        "company.identity_resolved",
+    }
+)
+
+
 class DiscoveryWorker:
     """No-op stub until V0.1B (AD-10). Does not advance lifecycle."""
 
@@ -38,8 +46,8 @@ def claim_and_ack(claimer=None):
 
 
 def _claim_once(claimer, discovery: DiscoveryWorker):
-    """One claim-ack + DiscoveryWorker.process. Does not advance lifecycle."""
-    event = claimer.claim_and_ack()
+    """Claim only discovery event types. Never ack assessment.* (Story 2.3 owns those)."""
+    event = claimer.claim_and_ack(event_types=DISCOVERY_EVENT_TYPES)
     discovery.process(event)
     return event
 
